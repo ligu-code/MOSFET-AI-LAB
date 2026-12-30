@@ -30,34 +30,33 @@ st.set_page_config(
 # 1. 页面视觉样式
 # ============================================================
 
-# Streamlit Community Cloud 使用 Linux 环境，通常没有 Windows 自带的
-# Microsoft YaHei / SimHei。部署时通过 packages.txt 安装 Noto CJK，
-# 再从当前环境中选择实际可用的中文字体，避免 Matplotlib 中文变成方框。
-_CJK_FONT_CANDIDATES = [
-    "Noto Sans CJK SC",
-    "Noto Sans CJK JP",
-    "Noto Sans CJK TC",
-    "Noto Sans CJK",
-    "WenQuanYi Zen Hei",
-    "Microsoft YaHei",
-    "SimHei",
-]
-_AVAILABLE_CJK_FONTS = []
-for _font_name in _CJK_FONT_CANDIDATES:
-    try:
-        font_manager.findfont(
-            font_manager.FontProperties(family=_font_name),
-            fallback_to_default=False
-        )
-        _AVAILABLE_CJK_FONTS.append(_font_name)
-    except (ValueError, RuntimeError):
-        pass
+# Streamlit Community Cloud 使用 Linux 环境。字体包由 packages.txt 安装，
+# 这里直接定位字体文件并注册，避免仅按字体别名查找失败后回退到 DejaVu Sans。
+import os
+import glob
 
-if _AVAILABLE_CJK_FONTS:
-    plt.rcParams["font.sans-serif"] = _AVAILABLE_CJK_FONTS + ["DejaVu Sans"]
+_CJK_FONT_PATHS = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+]
+
+_CJK_FONT_PATH = next((p for p in _CJK_FONT_PATHS if os.path.isfile(p)), None)
+if _CJK_FONT_PATH is None:
+    # 兼容不同 Linux 发行版的字体安装目录。
+    _matches = glob.glob("/usr/share/fonts/**/*NotoSansCJK*", recursive=True)
+    _CJK_FONT_PATH = next((p for p in _matches if p.lower().endswith((".ttc", ".otf", ".ttf"))), None)
+
+if _CJK_FONT_PATH:
+    # 将字体文件显式加入 Matplotlib 字体管理器，并使用字体文件内部的真实 family 名称。
+    font_manager.fontManager.addfont(_CJK_FONT_PATH)
+    _CJK_FONT_NAME = font_manager.FontProperties(fname=_CJK_FONT_PATH).get_name()
+    plt.rcParams["font.family"] = "sans-serif"
+    plt.rcParams["font.sans-serif"] = [_CJK_FONT_NAME, "DejaVu Sans"]
 else:
-    # 本地环境若没有中文字体，保留系统默认字体；部署环境由 packages.txt 提供字体。
-    plt.rcParams["font.sans-serif"] = ["DejaVu Sans"]
+    # 本地 Windows 环境的回退；云端若未找到字体，日志会明确暴露该问题。
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 
 plt.rcParams["axes.unicode_minus"] = False
 
