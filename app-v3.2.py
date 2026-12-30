@@ -2,6 +2,7 @@
 import streamlit as st
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.font_manager as font_manager
 import csv
 import io
 from datetime import datetime
@@ -29,9 +30,35 @@ st.set_page_config(
 # 1. 页面视觉样式
 # ============================================================
 
-plt.rcParams["font.sans-serif"] = [
-    "Microsoft YaHei", "SimHei", "DejaVu Sans"
+# Streamlit Community Cloud 使用 Linux 环境，通常没有 Windows 自带的
+# Microsoft YaHei / SimHei。部署时通过 packages.txt 安装 Noto CJK，
+# 再从当前环境中选择实际可用的中文字体，避免 Matplotlib 中文变成方框。
+_CJK_FONT_CANDIDATES = [
+    "Noto Sans CJK SC",
+    "Noto Sans CJK JP",
+    "Noto Sans CJK TC",
+    "Noto Sans CJK",
+    "WenQuanYi Zen Hei",
+    "Microsoft YaHei",
+    "SimHei",
 ]
+_AVAILABLE_CJK_FONTS = []
+for _font_name in _CJK_FONT_CANDIDATES:
+    try:
+        font_manager.findfont(
+            font_manager.FontProperties(family=_font_name),
+            fallback_to_default=False
+        )
+        _AVAILABLE_CJK_FONTS.append(_font_name)
+    except (ValueError, RuntimeError):
+        pass
+
+if _AVAILABLE_CJK_FONTS:
+    plt.rcParams["font.sans-serif"] = _AVAILABLE_CJK_FONTS + ["DejaVu Sans"]
+else:
+    # 本地环境若没有中文字体，保留系统默认字体；部署环境由 packages.txt 提供字体。
+    plt.rcParams["font.sans-serif"] = ["DejaVu Sans"]
+
 plt.rcParams["axes.unicode_minus"] = False
 
 
